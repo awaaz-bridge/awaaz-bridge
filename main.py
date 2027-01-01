@@ -72,7 +72,7 @@ async def verify_webhook(request: Request):
 
 # 2. Receive WhatsApp Messages (Voice, Image, or Text)
 @app.post("/webhook")
-async def handle_whatsapp(request: Request, background_tasks: BackgroundTasks):
+async def handle_whatsapp(request: Request):
     body = await request.json()
     try:
         entry = body["entry"][0]["changes"][0]["value"]
@@ -93,13 +93,14 @@ async def handle_whatsapp(request: Request, background_tasks: BackgroundTasks):
         if len(PROCESSED_MSG_IDS) > 500:
             PROCESSED_MSG_IDS.clear()
 
-        # Run AI + TTS in background so Meta gets 200 OK in <50ms and never retries
-        background_tasks.add_task(process_whatsapp_message, msg)
+        # Run directly before returning 200 OK so AWS Lambda keeps CPU active
+        await process_whatsapp_message(msg)
 
     except Exception as e:
         print(f"Webhook parse error: {e}")
 
     return {"status": "ok"}
+
 
 async def process_whatsapp_message(msg: dict):
     try:
